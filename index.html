@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tic-Tac-Toe vs Bot</title>
+    <style>
+        body {
+            font-family: 'Arial', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .game-container {
+            text-align: center;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(31, 38, 135, 0.37);
+        }
+
+        h1 {
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+
+        .game-board {
+            display: grid;
+            grid-template-columns: repeat(3, 100px);
+            grid-template-rows: repeat(3, 100px);
+            gap: 5px;
+            margin: 20px auto;
+            background-color: #444;
+            padding: 5px;
+            border-radius: 10px;
+        }
+
+        .cell {
+            background-color: #fff;
+            border: none;
+            font-size: 2em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cell:hover:not(.taken) {
+            background-color: #e0e0e0;
+            transform: scale(1.05);
+        }
+
+        .cell.taken {
+            cursor: not-allowed;
+        }
+
+        .cell.x {
+            color: #e74c3c;
+        }
+
+        .cell.o {
+            color: #3498db;
+        }
+
+        .game-status {
+            font-size: 1.5em;
+            margin: 20px 0;
+            font-weight: bold;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+            min-height: 40px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .controls {
+            margin-top: 20px;
+        }
+
+        .btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            font-size: 1em;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin: 0 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .score-board {
+            display: flex;
+            justify-content: space-around;
+            margin: 20px 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+            padding: 15px;
+        }
+
+        .score {
+            text-align: center;
+        }
+
+        .score-number {
+            font-size: 2em;
+            font-weight: bold;
+            display: block;
+        }
+
+        .winner-animation {
+            animation: pulse 0.8s ease-in-out infinite alternate;
+        }
+
+        @keyframes pulse {
+            from { transform: scale(1); }
+            to { transform: scale(1.1); }
+        }
+
+        .winning-line {
+            background-color: #f39c12 !important;
+            animation: flash 1s ease-in-out 3;
+        }
+
+        @keyframes flash {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>Tic-Tac-Toe vs Bot</h1>
+        
+        <div class="score-board">
+            <div class="score">
+                <span class="score-number" id="playerScore">0</span>
+                <span>You (X)</span>
+            </div>
+            <div class="score">
+                <span class="score-number" id="tieScore">0</span>
+                <span>Ties</span>
+            </div>
+            <div class="score">
+                <span class="score-number" id="botScore">0</span>
+                <span>Bot (O)</span>
+            </div>
+        </div>
+
+        <div class="game-status" id="gameStatus">Your turn! Click a cell to play.</div>
+        
+        <div class="game-board" id="gameBoard">
+            <button class="cell" data-index="0"></button>
+            <button class="cell" data-index="1"></button>
+            <button class="cell" data-index="2"></button>
+            <button class="cell" data-index="3"></button>
+            <button class="cell" data-index="4"></button>
+            <button class="cell" data-index="5"></button>
+            <button class="cell" data-index="6"></button>
+            <button class="cell" data-index="7"></button>
+            <button class="cell" data-index="8"></button>
+        </div>
+
+        <div class="controls">
+            <button class="btn" id="resetGame">New Game</button>
+            <button class="btn" id="resetScore">Reset Score</button>
+        </div>
+    </div>
+
+    <script>
+        class TicTacToe {
+            constructor() {
+                this.board = Array(9).fill('');
+                this.currentPlayer = 'X';
+                this.gameActive = true;
+                this.scores = {
+                    player: 0,
+                    bot: 0,
+                    ties: 0
+                };
+                
+                this.winPatterns = [
+                    [0, 1, 2], [3, 4, 5], [6, 7, 8], // rows
+                    [0, 3, 6], [1, 4, 7], [2, 5, 8], // columns
+                    [0, 4, 8], [2, 4, 6] // diagonals
+                ];
+                
+                this.cells = document.querySelectorAll('.cell');
+                this.statusElement = document.getElementById('gameStatus');
+                this.resetGameBtn = document.getElementById('resetGame');
+                this.resetScoreBtn = document.getElementById('resetScore');
+                this.playerScoreElement = document.getElementById('playerScore');
+                this.botScoreElement = document.getElementById('botScore');
+                this.tieScoreElement = document.getElementById('tieScore');
+                
+                this.initializeGame();
+                this.loadScores();
+            }
+
+            initializeGame() {
+                this.cells.forEach((cell, index) => {
+                    cell.addEventListener('click', () => this.handleCellClick(index));
+                });
+                
+                this.resetGameBtn.addEventListener('click', () => this.resetGame());
+                this.resetScoreBtn.addEventListener('click', () => this.resetScores());
+                
+                this.updateDisplay();
+            }
+
+            handleCellClick(index) {
+                if (!this.gameActive || this.board[index] !== '' || this.currentPlayer === 'O') {
+                    return;
+                }
+                
+                this.makeMove(index, 'X');
+                
+                if (this.gameActive) {
+                    this.statusElement.textContent = "Bot is thinking...";
+                    setTimeout(() => {
+                        this.botMove();
+                    }, 500); // Add slight delay for better UX
+                }
+            }
+
+            makeMove(index, player) {
+                this.board[index] = player;
+                const cell = this.cells[index];
+                cell.textContent = player;
+                cell.classList.add('taken', player.toLowerCase());
+                
+                const result = this.checkGameEnd();
+                
+                if (result) {
+                    this.endGame(result);
+                } else {
+                    this.currentPlayer = player === 'X' ? 'O' : 'X';
+                    this.updateDisplay();
+                }
+            }
+
+            botMove() {
+                if (!this.gameActive) return;
+                
+                const bestMove = this.getBestMove();
+                this.makeMove(bestMove, 'O');
+            }
+
+            getBestMove() {
+                // Try to win
+                for (let i = 0; i < 9; i++) {
+                    if (this.board[i] === '') {
+                        this.board[i] = 'O';
+                        if (this.checkWin('O')) {
+                            this.board[i] = '';
+                            return i;
+                        }
+                        this.board[i] = '';
+                    }
+                }
+                
+                // Try to block player from winning
+                for (let i = 0; i < 9; i++) {
+                    if (this.board[i] === '') {
+                        this.board[i] = 'X';
+                        if (this.checkWin('X')) {
+                            this.board[i] = '';
+                            return i;
+                        }
+                        this.board[i] = '';
+                    }
+                }
+                
+                // Take center if available
+                if (this.board[4] === '') {
+                    return 4;
+                }
+                
+                // Take corners
+                const corners = [0, 2, 6, 8];
+                const availableCorners = corners.filter(i => this.board[i] === '');
+                if (availableCorners.length > 0) {
+                    return availableCorners[Math.floor(Math.random() * availableCorners.length)];
+                }
+                
+                // Take any available space
+                const availableMoves = [];
+                for (let i = 0; i < 9; i++) {
+                    if (this.board[i] === '') {
+                        availableMoves.push(i);
+                    }
+                }
+                
+                return availableMoves[Math.floor(Math.random() * availableMoves.length)];
+            }
+
+            checkGameEnd() {
+                // Check for wins
+                if (this.checkWin('X')) {
+                    return { type: 'win', player: 'X' };
+                }
+                if (this.checkWin('O')) {
+                    return { type: 'win', player: 'O' };
+                }
+                
+                // Check for tie
+                if (this.board.every(cell => cell !== '')) {
+                    return { type: 'tie' };
+                }
+                
+                return null;
+            }
+
+            checkWin(player) {
+                return this.winPatterns.some(pattern => {
+                    const isWinning = pattern.every(index => this.board[index] === player);
+                    if (isWinning) {
+                        this.highlightWinningPattern(pattern);
+                    }
+                    return isWinning;
+                });
+            }
+
+            highlightWinningPattern(pattern) {
+                pattern.forEach(index => {
+                    this.cells[index].classList.add('winning-line');
+                });
+            }
+
+            endGame(result) {
+                this.gameActive = false;
+                
+                if (result.type === 'win') {
+                    if (result.player === 'X') {
+                        this.statusElement.textContent = "🎉 You win!";
+                        this.statusElement.classList.add('winner-animation');
+                        this.scores.player++;
+                    } else {
+                        this.statusElement.textContent = "🤖 Bot wins!";
+                        this.scores.bot++;
+                    }
+                } else if (result.type === 'tie') {
+                    this.statusElement.textContent = "🤝 It's a tie!";
+                    this.scores.ties++;
+                }
+                
+                this.updateScores();
+                this.saveScores();
+            }
+
+            resetGame() {
+                this.board = Array(9).fill('');
+                this.currentPlayer = 'X';
+                this.gameActive = true;
+                
+                this.cells.forEach(cell => {
+                    cell.textContent = '';
+                    cell.className = 'cell';
+                });
+                
+                this.statusElement.classList.remove('winner-animation');
+                this.updateDisplay();
+            }
+
+            resetScores() {
+                this.scores = { player: 0, bot: 0, ties: 0 };
+                this.updateScores();
+                this.saveScores();
+            }
+
+            updateDisplay() {
+                if (this.gameActive) {
+                    if (this.currentPlayer === 'X') {
+                        this.statusElement.textContent = "Your turn! Click a cell to play.";
+                    } else {
+                        this.statusElement.textContent = "Bot's turn...";
+                    }
+                }
+            }
+
+            updateScores() {
+                this.playerScoreElement.textContent = this.scores.player;
+                this.botScoreElement.textContent = this.scores.bot;
+                this.tieScoreElement.textContent = this.scores.ties;
+            }
+
+            saveScores() {
+                localStorage.setItem('ticTacToeScores', JSON.stringify(this.scores));
+            }
+
+            loadScores() {
+                const savedScores = localStorage.getItem('ticTacToeScores');
+                if (savedScores) {
+                    this.scores = JSON.parse(savedScores);
+                    this.updateScores();
+                }
+            }
+        }
+
+        // Initialize the game when the page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new TicTacToe();
+        });
+    </script>
+</body>
+</html>
